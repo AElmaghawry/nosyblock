@@ -1,63 +1,99 @@
 # NosyBlock 👀🚫
 
-**Keep your screen yours.** One shortcut blurs your screen (or shows a fake "busy" screen) when someone
-leans over your shoulder. Press it again and it's gone. Made for shared labs and open offices.
+**Someone looking at your screen? Press one shortcut and it's blurred. Press it again and it's back.**
 
-![A decoy screen with a message](docs/decoy.png)
+NosyBlock is a small Ubuntu app for shared labs and open offices.
 
-## Features
-- **Instant toggle:** default <kbd>Super</kbd>+<kbd>B</kbd>, or any shortcut you choose. NosyBlock warns you if the shortcut is already used.
-- **Pick screens:** blur your second monitor only, any monitors you tick, or all of them.
-- **Blur or decoy:** a frozen blurred snapshot (strength and tint are adjustable), or a fake code editor or your own image.
-- **Message + emoji:** pick from 17 built-in lines (witty ones and famous quotes) or write your own.
-- **Mouse-follow:** chosen screens blur on their own when your mouse leaves them.
-- **Wi-Fi rule:** only works on the networks you tick (for example your office Wi-Fi), and unblurs on its own when you leave them.
-- **Top-bar icon** (click for the menu, middle-click to toggle), plus a **nosy counter** ("Blurred 7× today").
-- **Start at login.**
+![What people see when NosyBlock is on](docs/decoy.png)
+
+---
+
+## How to install (3 steps)
+
+1. Go to the [**Releases page**](https://github.com/AElmaghawry/nosyblock/releases) and download the file that ends in **`.deb`**.
+2. Open a terminal in your Downloads folder and run:
+   ```bash
+   sudo apt install ./nosyblock_*_all.deb
+   ```
+3. Open **NosyBlock** from your apps menu, choose your settings and click **Save**.
+
+That's it. Now press <kbd>Super</kbd> + <kbd>B</kbd> to blur. The <kbd>Super</kbd> key is the Windows-logo key.
+
+> ⚠️ **Works on Ubuntu with "Xorg" (X11) only.**
+> Ubuntu 22.04 and newer start in "Wayland" mode by default. To switch: log out, click your name,
+> click the ⚙ gear in the bottom corner, choose **"Ubuntu on Xorg"**, and log in.
+
+---
+
+## How to use
+
+| I want to… | Do this |
+|---|---|
+| Blur / unblur my screen | Press <kbd>Super</kbd> + <kbd>B</kbd> (or your own shortcut) |
+| Use the mouse instead | Click the 🛡 shield icon in the top bar → **Blur now** |
+| Change settings | Apps menu → **NosyBlock**, or the 🛡 shield icon → **Settings…** |
+
+---
+
+## Settings, explained
 
 ![Settings window](docs/settings.png)
 
-## Install (Ubuntu 20.04+ / Debian, GNOME on X11)
-Download `nosyblock_*_all.deb` from [Releases](https://github.com/AElmaghawry/nosyblock/releases), then:
-```bash
-sudo apt install ./nosyblock_*_all.deb
-```
-Open **NosyBlock** from the app menu, choose your settings and press **Save**.
-
-> **Wayland:** NosyBlock needs an X11 session. On the login screen, click ⚙ and choose **"Ubuntu on Xorg"**.
-> Ubuntu 22.04 and newer use Wayland by default.
-
-## Use
-| Action | How |
+| Setting | What it does |
 |---|---|
-| Blur / unblur | your shortcut (default <kbd>Super</kbd>+<kbd>B</kbd>), or the top-bar icon |
-| Settings | app menu → NosyBlock, or top-bar icon → Settings… |
-| Command line | `nosyblock --toggle`, `--settings`, `--quit`, `--version` |
+| **Screens** | Which screens get blurred: your second monitor, your laptop, or all of them. |
+| **Mode** | **Blur** shows a blurred picture of your screen. **Decoy** shows a fake "busy coding" screen, or any picture you choose. |
+| **Blur strength / Tint** | How blurry the screen is, and how dark or light. |
+| **Message** | Optional text in the middle of the screen. Pick a ready-made one (funny lines or famous quotes) or write your own. You can add an emoji too 👿 |
+| **Shortcut** | Click it and press the keys you want. NosyBlock tells you if another app already uses those keys. |
+| **Mouse-follow** | Screens blur on their own when your mouse leaves them, and unblur when it comes back. |
+| **Wi-Fi** | Only allow blurring on the networks you tick, for example your office Wi-Fi. Tick none to allow it everywhere. |
+| **Unblur when leaving Wi-Fi** | If you leave those networks, the blur is removed. |
+| **Start at login** | NosyBlock starts by itself when you turn on your computer. |
 
-## Uninstall
-1. `nosyblock --remove-integration` removes NosyBlock's shortcut and start-at-login entry. Your other shortcuts are not touched.
-2. `sudo apt remove nosyblock`
-3. Optional: `rm -rf ~/.config/nosyblock ~/.local/share/nosyblock ~/.config/autostart/io.github.aelmaghawry.NosyBlock.desktop`
+The top of the window also shows a fun counter: **"Blurred 7× today"**.
 
-## Privacy & limitations
-- **No network, no telemetry, no webcam.** Screen snapshots stay in memory and are never saved to disk.
-- Stored locally: `~/.config/nosyblock/config.json` (your settings, allowed Wi-Fi names, message, decoy image path) and `~/.local/share/nosyblock/stats.json` (counters). Delete them any time.
-- NosyBlock is a **visual deterrent for people looking over your shoulder**. It is not a security lock: anyone at your keyboard can remove it. Use the lock screen (<kbd>Super</kbd>+<kbd>L</kbd>) when you walk away.
-- The Wi-Fi rule matches the network name (SSID). It is a convenience rule, not a security check.
-- Quotes are short excerpts with their source noted. Translations are public-domain editions where possible.
+---
 
-## FAQ
-**Is the blur live?** No. It is a snapshot taken when you press the shortcut, so nothing new on that screen can show through.
-**Does it use my webcam?** No.
-**Why can't it run on Wayland?** Wayland doesn't let apps capture the screen or float windows above other apps without asking. Supporting it would need a GNOME Shell extension, which is on the roadmap.
+## How to uninstall
 
-## Develop
 ```bash
-python3 -m unittest            # tests
-python3 -m nosyblock --settings  # run from source
-packaging/build-deb.sh         # → dist/nosyblock_<ver>_all.deb
+nosyblock --remove-integration   # removes the shortcut and start-at-login
+sudo apt remove nosyblock        # removes the app
 ```
-Releases: bump `__version__` in `nosyblock/__main__.py`, update `CHANGELOG.md`, then push a tag `vX.Y.Z`. GitHub Actions builds the .deb and attaches it to the release.
+
+---
+
+## Questions
+
+**Does it send anything to the internet?**
+No. No internet, no tracking, no webcam. The blurred picture is kept only in memory and is never saved.
+
+**Is it a lock screen?**
+No. It hides your screen from people *looking*. Anyone using your keyboard can still turn it off.
+To lock your computer when you walk away, press <kbd>Super</kbd> + <kbd>L</kbd>.
+
+**Does the blur update while it's on?**
+No. It is a still picture taken when you press the shortcut, so nothing new can show through.
+
+**Which Ubuntu versions?**
+20.04, 22.04 and 24.04 with GNOME on Xorg.
+
+---
+
+## For developers
+
+```bash
+python3 -m unittest              # run the tests
+python3 -m nosyblock --settings  # run from source
+packaging/build-deb.sh           # build dist/nosyblock_<version>_all.deb
+```
+
+To make a new release: change `__version__` in `nosyblock/__main__.py`, add a line to `CHANGELOG.md`,
+and push a tag like `v0.2.0`. GitHub builds the `.deb` and publishes it automatically.
+
+Where things are saved: settings in `~/.config/nosyblock/`, counter in `~/.local/share/nosyblock/`.
 
 ## License
-MIT
+
+MIT. Free to use, change and share.
