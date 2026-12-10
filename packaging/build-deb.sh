@@ -9,7 +9,7 @@ install -d "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/lib/python3/dist-packages/nosy
   "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/scalable/apps" "$PKG/usr/share/doc/nosyblock"
 install -m644 nosyblock/*.py nosyblock/quotes.json "$PKG/usr/lib/python3/dist-packages/nosyblock/"
 printf '#!/bin/sh\nexec python3 -I -m nosyblock "$@"\n' > "$PKG/usr/bin/nosyblock"; chmod 755 "$PKG/usr/bin/nosyblock"
-install -m644 data/nosyblock.desktop "$PKG/usr/share/applications/io.github.nosyblock.desktop"
+install -m644 data/nosyblock.desktop "$PKG/usr/share/applications/io.github.aelmaghawry.NosyBlock.desktop"
 install -m644 data/nosyblock.svg "$PKG/usr/share/icons/hicolor/scalable/apps/nosyblock.svg"
 install -m644 LICENSE "$PKG/usr/share/doc/nosyblock/copyright"
 cat > "$PKG/DEBIAN/control" <<CTL
@@ -19,8 +19,8 @@ Section: utils
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.8), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1 | gir1.2-appindicator3-0.1, wireless-tools, network-manager
-Maintainer: NosyBlock contributors <noreply@users.noreply.github.com>
-Homepage: https://github.com/OWNER/nosyblock
+Maintainer: AElmaghawry <AElmaghawry@users.noreply.github.com>
+Homepage: https://github.com/AElmaghawry/nosyblock
 Description: Blur your screen from curious eyes with one shortcut
  NosyBlock covers chosen monitors with a blurred snapshot or a decoy
  screen at the press of a shortcut, can follow your mouse, only works on

@@ -12,7 +12,7 @@ jobs:
       - run: python3 -m unittest -v
       - name: Check tag matches version
         run: grep -q "__version__ = \"${GITHUB_REF_NAME#v}\"" nosyblock/__main__.py
-      - run: sed -i "s#OWNER/nosyblock#${GITHUB_REPOSITORY}#" packaging/build-deb.sh && packaging/build-deb.sh
+      - run: packaging/build-deb.sh
       - run: cd dist && sha256sum *.deb > SHA256SUMS
       - uses: softprops/action-gh-release@da05d552573ad5aba039eaac05058a918a7bf631 # v2.2.2
         with:

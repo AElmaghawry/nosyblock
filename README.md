@@ -18,7 +18,7 @@ leans over your shoulder. Press it again and it's gone. Made for shared labs and
 ![Settings window](docs/settings.png)
 
 ## Install (Ubuntu 20.04+ / Debian, GNOME on X11)
-Download `nosyblock_*_all.deb` from [Releases](../../releases), then:
+Download `nosyblock_*_all.deb` from [Releases](https://github.com/AElmaghawry/nosyblock/releases), then:
 ```bash
 sudo apt install ./nosyblock_*_all.deb
 ```
@@ -37,7 +37,7 @@ Open **NosyBlock** from the app menu, choose your settings and press **Save**.
 ## Uninstall
 1. `nosyblock --remove-integration` removes NosyBlock's shortcut and start-at-login entry. Your other shortcuts are not touched.
 2. `sudo apt remove nosyblock`
-3. Optional: `rm -rf ~/.config/nosyblock ~/.local/share/nosyblock ~/.config/autostart/io.github.nosyblock.desktop`
+3. Optional: `rm -rf ~/.config/nosyblock ~/.local/share/nosyblock ~/.config/autostart/io.github.aelmaghawry.NosyBlock.desktop`
 
 ## Privacy & limitations
 - **No network, no telemetry, no webcam.** Screen snapshots stay in memory and are never saved to disk.

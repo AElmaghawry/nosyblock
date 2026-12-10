@@ -9,3 +9,4 @@ Terminal=false
 Categories=Utility;Security;
 Keywords=privacy;blur;screen;hide;shoulder;
 StartupNotify=false
+StartupWMClass=nosyblock

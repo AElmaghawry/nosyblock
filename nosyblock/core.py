@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 
-APP_ID = "io.github.nosyblock"
+APP_ID = "io.github.aelmaghawry.NosyBlock"
 CONFIG_PATH = os.path.join(os.path.expanduser("~/.config"), "nosyblock", "config.json")
 STATS_PATH = os.path.join(os.path.expanduser("~/.local/share"), "nosyblock", "stats.json")
 AUTOSTART_PATH = os.path.join(os.path.expanduser("~/.config"), "autostart", APP_ID + ".desktop")
