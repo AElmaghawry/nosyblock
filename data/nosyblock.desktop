@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NosyBlock
+GenericName=Screen privacy blur
+Comment=Blur your screen from curious eyes with one shortcut
+Exec=nosyblock --settings
+Icon=nosyblock
+Terminal=false
+Categories=Utility;Security;
+Keywords=privacy;blur;screen;hide;shoulder;
+StartupNotify=false

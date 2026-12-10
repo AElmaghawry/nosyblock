@@ -1,0 +1,22 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  deb:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: python3 -m unittest -v
+      - name: Check tag matches version
+        run: grep -q "__version__ = \"${GITHUB_REF_NAME#v}\"" nosyblock/__main__.py
+      - run: sed -i "s#OWNER/nosyblock#${GITHUB_REPOSITORY}#" packaging/build-deb.sh && packaging/build-deb.sh
+      - run: cd dist && sha256sum *.deb > SHA256SUMS
+      - uses: softprops/action-gh-release@da05d552573ad5aba039eaac05058a918a7bf631 # v2.2.2
+        with:
+          files: |
+            dist/*.deb
+            dist/SHA256SUMS
+          generate_release_notes: true
