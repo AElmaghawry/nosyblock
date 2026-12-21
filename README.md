@@ -19,9 +19,10 @@ NosyBlock is a small Ubuntu app for shared labs and open offices.
 
 That's it. Now press <kbd>Super</kbd> + <kbd>B</kbd> to blur. The <kbd>Super</kbd> key is the Windows-logo key.
 
-> ⚠️ **Works on Ubuntu with "Xorg" (X11) only.**
-> Ubuntu 22.04 and newer start in "Wayland" mode by default. To switch: log out, click your name,
-> click the ⚙ gear in the bottom corner, choose **"Ubuntu on Xorg"**, and log in.
+> **Wayland or Xorg?** Both work. On Wayland (the Ubuntu default) the blur takes about a second to appear,
+> GNOME may flash the screen as it takes the picture, and **Mouse-follow** is not available.
+> If you want those fixed: log out, click your name, click the ⚙ gear in the bottom corner,
+> choose **"Ubuntu on Xorg"**, and log in.
 
 ---
 
@@ -44,9 +45,10 @@ That's it. Now press <kbd>Super</kbd> + <kbd>B</kbd> to blur. The <kbd>Super</kb
 | **Screens** | Which screens get blurred: your second monitor, your laptop, or all of them. |
 | **Mode** | **Blur** shows a blurred picture of your screen. **Decoy** shows a fake "busy coding" screen, or any picture you choose. |
 | **Blur strength / Tint** | How blurry the screen is, and how dark or light. |
-| **Message** | Optional text in the middle of the screen. Pick a ready-made one (funny lines or famous quotes) or write your own. You can add an emoji too 👿 |
+| **Message** | Optional text in the middle of the screen. Pick a ready-made one (funny lines or famous quotes) or write your own. You can add an emoji too. |
+| **Picture** | Your own image or animated GIF in the middle of the screen. Separate from the message: show both, either one, or neither. |
 | **Shortcut** | Click it and press the keys you want. NosyBlock tells you if another app already uses those keys. |
-| **Mouse-follow** | Screens blur on their own when your mouse leaves them, and unblur when it comes back. |
+| **Mouse-follow** | Screens blur on their own when your mouse leaves them, and unblur when it comes back. Xorg only. |
 | **Wi-Fi** | Only allow blurring on the networks you tick, for example your office Wi-Fi. Tick none to allow it everywhere. |
 | **Unblur when leaving Wi-Fi** | If you leave those networks, the blur is removed. |
 | **Start at login** | NosyBlock starts by itself when you turn on your computer. |
@@ -77,7 +79,8 @@ To lock your computer when you walk away, press <kbd>Super</kbd> + <kbd>L</kbd>.
 No. It is a still picture taken when you press the shortcut, so nothing new can show through.
 
 **Which Ubuntu versions?**
-20.04, 22.04 and 24.04 with GNOME on Xorg.
+20.04, 22.04 and 24.04 with GNOME, on Xorg or Wayland. On Wayland, Blur mode needs the `gnome-screenshot`
+package (installed with NosyBlock); without it you get a plain dark screen instead.
 
 ---
 

@@ -39,18 +39,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self._header()
         body = _cls(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "nb-body")
-        if gnome.is_wayland():
-            bar = Gtk.InfoBar(message_type=Gtk.MessageType.WARNING)
-            bar.get_content_area().add(Gtk.Label(
-                label="NosyBlock needs an X11 session. Log out, click ⚙ on the login screen and choose “Ubuntu on Xorg”.",
-                wrap=True, xalign=0))
-            body.pack_start(bar, False, False, 0)
-            self.save_btn.set_sensitive(False)
-            self.try_btn.set_sensitive(False)
         self.stats = _cls(Gtk.Label(xalign=0), "nb-stats")
         body.pack_start(self.stats, False, False, 0)
         for title, rows in (("SCREENS", self._screens()), ("LOOK", self._look()),
-                            ("MESSAGE", self._message()), ("SHORTCUT", self._shortcut()),
+                            ("MESSAGE", self._message()), ("PICTURE", self._picture()), ("SHORTCUT", self._shortcut()),
                             ("AUTOMATIC", self._automatic()), ("WI-FI", self._wifi()),
                             ("SYSTEM", self._system())):
             body.pack_start(_cls(Gtk.Label(label=title, xalign=0), "nb-title"), False, False, 0)
@@ -91,6 +83,17 @@ class SettingsWindow(Gtk.ApplicationWindow):
         sc.connect("value-changed", lambda w: self.cfg.__setitem__(
             key, round(w.get_value(), 2) if digits else int(w.get_value())))
         return sc
+
+    def _image(self, key, title):
+        b = Gtk.FileChooserButton(title=title, action=Gtk.FileChooserAction.OPEN)
+        f = Gtk.FileFilter()
+        f.set_name("Images")
+        f.add_pixbuf_formats()
+        b.add_filter(f)
+        if self.cfg[key]:
+            b.set_filename(self.cfg[key])
+        b.connect("file-set", lambda w: self.cfg.__setitem__(key, w.get_filename() or ""))
+        return b
 
     # ---- sections ----
     def _header(self):
@@ -136,15 +139,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         self.mode.set_active_id(self.cfg["mode"])
         self.mode.connect("changed", lambda w: (self.cfg.__setitem__("mode", w.get_active_id()),
                                                 self._sync_visibility()))
-        self.decoy = Gtk.FileChooserButton(title="Decoy image", action=Gtk.FileChooserAction.OPEN)
-        f = Gtk.FileFilter()
-        f.set_name("Images")
-        f.add_pixbuf_formats()
-        self.decoy.add_filter(f)
-        if self.cfg["decoy_image"]:
-            self.decoy.set_filename(self.cfg["decoy_image"])
-        self.decoy.connect("file-set", lambda w: self.cfg.__setitem__("decoy_image", w.get_filename() or ""))
-        self.decoy_row = self._row("Decoy image", self.decoy, "Leave empty for a built-in fake code editor")
+        self.decoy_row = self._row("Decoy image", self._image("decoy_image", "Decoy image"), "Leave empty for a built-in fake code editor")
         self.blur_rows = [self._row("Blur strength", self._scale("strength", 5, 40, 1)),
                           self._row("Tint", self._scale("tint", -1, 1, 0.05, 2), "left = lighter · right = darker")]
         return [self._row("Mode", self.mode), self.decoy_row] + self.blur_rows
@@ -171,6 +166,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
                 self._row("Emoji", self.emoji, "Click the smiley to pick, or leave empty"),
                 self._row("Text size", self._scale("font_size", 20, 80, 2))]
 
+    def _picture(self):
+        return [self._row("Show a picture", self._switch("show_picture"), "Works with or without a message"),
+                self._row("Picture", self._image("picture", "Picture"), "Any image or animated GIF")]
+
     def _shortcut(self):
         self.accel_btn = Gtk.Button()
         self.accel_btn.connect("clicked", self._start_capture)
@@ -180,8 +179,12 @@ class SettingsWindow(Gtk.ApplicationWindow):
                 self.accel_status]
 
     def _automatic(self):
-        return [self._row("Mouse-follow", self._switch("mouse_follow"),
-                          "Chosen screens blur when your mouse leaves them"),
+        follow = self._switch("mouse_follow")
+        hint = "Chosen screens blur when your mouse leaves them"
+        if gnome.is_wayland():
+            follow.set_sensitive(False)
+            hint = "Not available on Wayland; needs “Ubuntu on Xorg”"
+        return [self._row("Mouse-follow", follow, hint),
                 self._row("Unblur when leaving Wi-Fi", self._switch("auto_unblur"),
                           "Remove the blur if you leave the allowed networks")]
 
