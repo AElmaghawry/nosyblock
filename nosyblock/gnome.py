@@ -2,9 +2,11 @@
 import os
 import shlex
 import shutil
+import subprocess
 import sys
+import tempfile
 
-from gi.repository import Gio
+from gi.repository import Gio, GLib
 
 from . import core
 
@@ -95,3 +97,27 @@ def set_autostart(on):
 
 def is_wayland():
     return os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland"
+
+
+def connectors():
+    """{(x, y): connector} from GNOME. Xwayland itself only knows names like XWAYLAND0."""
+    try:
+        state = Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+            "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig", "org.gnome.Mutter.DisplayConfig",
+            "GetCurrentState", None, None, Gio.DBusCallFlags.NONE, 2000, None).unpack()
+    except GLib.Error:
+        return {}
+    return {(lm[0], lm[1]): lm[5][0][0] for lm in state[2] if lm[5]}
+
+
+def screenshot():
+    """PNG bytes of the whole desktop, or None. Wayland apps may not read the screen themselves."""
+    try:
+        # XDG_RUNTIME_DIR is private to the user and lives in memory, so the picture never reaches the disk
+        with tempfile.TemporaryDirectory(prefix="nosyblock-", dir=os.environ["XDG_RUNTIME_DIR"]) as d:
+            path = os.path.join(d, "screen.png")
+            subprocess.run(["gnome-screenshot", "-f", path], capture_output=True, timeout=5)
+            with open(path, "rb") as f:
+                return f.read()
+    except (KeyError, OSError, subprocess.SubprocessError):
+        return None

@@ -9,6 +9,8 @@ except (ValueError, ImportError):
     from gi.repository import AppIndicator3
 from gi.repository import Gtk  # noqa: E402
 
+from . import gnome  # noqa: E402
+
 ICON_OFF = "security-medium-symbolic"
 ICON_ON = "security-high-symbolic"
 
@@ -25,6 +27,7 @@ class Tray:
         self.item_toggle.connect("activate", lambda *_: app.toggle())
         self.item_follow = Gtk.CheckMenuItem(label="Mouse-follow")
         self.follow_handler = self.item_follow.connect("toggled", lambda w: app.set_mouse_follow(w.get_active()))
+        self.item_follow.set_sensitive(not gnome.is_wayland())
         self.item_count = Gtk.MenuItem(label="")
         self.item_count.set_sensitive(False)
         item_settings = Gtk.MenuItem(label="Settings…")

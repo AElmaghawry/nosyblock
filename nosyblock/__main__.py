@@ -1,11 +1,21 @@
 """NosyBlock background app: shortcut toggle, mouse-follow, Wi-Fi guard, top-bar icon."""
 import datetime
+import os
 import sys
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
+
+# Only X11 windows can cover the whole screen, top bar included, so on Wayland run through Xwayland.
+# GTK reads this at import; restore it so child processes keep their own backend.
+_backend = os.environ.get("GDK_BACKEND")
+os.environ["GDK_BACKEND"] = "x11"
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+if _backend is None:
+    del os.environ["GDK_BACKEND"]
+else:
+    os.environ["GDK_BACKEND"] = _backend
 
 from . import core, gnome, overlay  # noqa: E402
 
@@ -79,13 +89,12 @@ class App(Gtk.Application):
         names = [n for n, _, _ in mons]
         primary = next((n for n, _, p in mons if p), names[0] if names else None)
         sel = core.selected_screens(names, primary, self.cfg["screens"])
-        follow = self.cfg["mouse_follow"] and self.wifi_ok
+        # Xwayland cannot see the pointer over native Wayland windows, so no mouse-follow there
+        follow = self.cfg["mouse_follow"] and self.wifi_ok and not gnome.is_wayland()
         ptr = overlay.pointer_monitor() if follow else None
         return core.screens_to_blur(names, sel, ptr, follow, self.manual)
 
     def refresh(self):
-        if gnome.is_wayland():
-            return
         if self.covers.set(self._wanted(), self.cfg):
             self.stats = core.bump_stats(self.stats, _today())
             core.save_json(self.stats, core.STATS_PATH)
