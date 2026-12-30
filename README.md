@@ -88,7 +88,7 @@ sudo apt remove nosyblock        # removes the app
 ## Questions
 
 **Does it send anything to the internet?**
-No. No internet, no tracking, no webcam. The blurred picture is kept only in memory and is never saved.
+No. No internet, no tracking, no webcam. The picture is kept only in memory while your screen is covered, and is never saved.
 
 **Is it a lock screen?**
 No. It hides your screen from people *looking*. Anyone using your keyboard can still turn it off.

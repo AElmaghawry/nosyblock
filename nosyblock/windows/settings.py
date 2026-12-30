@@ -22,8 +22,15 @@ def _named(widget, name):
     return widget
 
 
+def _plain(text):
+    lbl = QLabel()
+    lbl.setTextFormat(Qt.PlainText)  # network and monitor names are not ours: never render them as HTML
+    lbl.setText(text)
+    return lbl
+
+
 def _hint(text):
-    lbl = _named(QLabel(text), "hint")
+    lbl = _named(_plain(text), "hint")
     lbl.setWordWrap(True)
     return lbl
 
@@ -55,7 +62,7 @@ class SettingsWindow(QWidget):
                 box.addWidget(r)
             col.addWidget(card)
         col.addStretch()
-        area = QScrollArea()
+        area = self.area = QScrollArea()
         area.setWidgetResizable(True)
         area.setFrameShape(QFrame.NoFrame)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -72,7 +79,7 @@ class SettingsWindow(QWidget):
         box = QHBoxLayout(row)
         box.setContentsMargins(0, 4, 0, 4)
         left = QVBoxLayout()
-        left.addWidget(QLabel(label))
+        left.addWidget(_plain(label))
         if hint:
             left.addWidget(_hint(hint))
         box.addLayout(left, 1)
@@ -304,10 +311,12 @@ class SettingsWindow(QWidget):
     def _save(self):
         c = self._collect()
         self.screens_status.setVisible(not c["screens"])
-        if not self.shortcut_ok or not c["screens"]:
-            return
-        if not self.app.hotkey.set(c["shortcut"]):  # taken since we checked
-            return self._show_accel()
+        if not c["screens"]:
+            return self.area.ensureWidgetVisible(self.screens_status)
+        if self.shortcut_ok and not self.app.hotkey.set(c["shortcut"]):
+            self._show_accel()  # taken since we checked
+        if not self.shortcut_ok:
+            return self.area.ensureWidgetVisible(self.accel_status)
         core.save_config(c)
         winapi.set_autostart(c["autostart"])
         self.app.apply_config(c)

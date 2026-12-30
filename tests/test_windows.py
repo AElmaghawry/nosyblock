@@ -92,7 +92,7 @@ class QtCase(unittest.TestCase):
         self.overlay = overlay
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
-        self.keys = set()  # shortcuts "owned by another app"
+        self.clash = getattr(self, "clash", set())  # shortcuts "owned by another app"
         cfg = dict(copy.deepcopy(core.DEFAULTS), screens="all", shortcut="<Control><Alt>F9")
         patches = [mock.patch.object(core, "load_config", lambda: cfg),
                    mock.patch.object(core, "load_stats", dict),
@@ -103,7 +103,7 @@ class QtCase(unittest.TestCase):
                    mock.patch.object(winapi, "saved_wifi_networks", lambda: ["Office"])]
         if not WINDOWS:
             patches += [mock.patch.object(winapi, "keep_on_top", mock.Mock()),
-                        mock.patch.object(winapi, "register_hotkey", lambda h, i, a: a not in self.keys),
+                        mock.patch.object(winapi, "register_hotkey", lambda h, i, a: a not in self.clash),
                         mock.patch.object(winapi, "unregister_hotkey", mock.Mock()),
                         mock.patch.object(winapi, "hotkey_message", lambda a: None)]
         for p in patches:
@@ -134,7 +134,7 @@ class OverlayTest(QtCase):
             self.assertEqual((small.width(), small.height(), small.devicePixelRatio()), (96, 54, 1))
 
     def test_failed_capture_still_covers(self):
-        with mock.patch.object(self.overlay, "blurred_snapshot", return_value=None):
+        with mock.patch.object(self.overlay, "snapshot", return_value=QPixmap()):
             self.app.toggle()
         cover = next(iter(self.app.covers.windows.values()))
         cover.cfg = dict(cover.cfg, tint=0)
@@ -213,7 +213,7 @@ class AppTest(QtCase):
 
     @unittest.skipIf(WINDOWS, "clash is simulated")
     def test_clash_keeps_old_shortcut(self):
-        self.keys.add("<Control>q")
+        self.clash.add("<Control>q")
         self.assertFalse(self.app.hotkey.is_free("<Control>q"))
         self.assertFalse(self.app.hotkey.set("<Control>q"))
         self.assertEqual(self.app.hotkey.accel, "<Control><Alt>F9")
@@ -228,6 +228,61 @@ class AppTest(QtCase):
         self.assertFalse(self.app.hotkey.set("<Control><Alt><Shift>F8"))
         self.assertEqual(self.app.hotkey.accel, "<Control><Alt>F9")
         self.assertFalse(other.set("<Control><Alt>F9"))  # really still ours
+
+
+    def test_settings_change_never_uncovers(self):
+        self.app.toggle()
+        before = dict(self.app.covers.windows)
+        with mock.patch.object(self.overlay, "snapshot") as snap:
+            self.app.apply_config(dict(self.app.cfg, strength=40, message="new"))
+            snap.assert_not_called()  # it would photograph the cover, or need it removed
+        self.assertEqual(self.app.covers.windows, before)
+        cover = next(iter(before.values()))
+        self.assertTrue(cover.isVisible())
+        self.assertIn("new", cover.label.text())
+        self.assertEqual(cover.bg.width(), cover.width() // 40)
+
+    def test_unknown_monitors_fall_back_to_default(self):
+        self.app.cfg["screens"] = ["monitor at another desk"]
+        self.app.toggle()
+        self.assertTrue(self.app.covers.active())
+
+    def test_wifi_unknown_keeps_frozen_blur_through_save_and_preview(self):
+        with mock.patch.object(self.overlay, "pointer_monitor", return_value=None):
+            self.app.set_mouse_follow(True)
+        with mock.patch.object(winapi, "wifi_state", return_value=None):
+            self.app._tick_wifi()
+            self.app.apply_config(dict(self.app.cfg, strength=30))
+            self.assertTrue(self.covered())
+            self.app.toggle()  # user clears it
+            self.app.preview(self.app.cfg)
+            self.app._end_preview()
+            self.assertFalse(self.app.covers.active())  # and a preview does not bring it back
+
+    def test_follow_without_wifi_answer_warns(self):
+        with mock.patch.object(winapi, "wifi_state", return_value=None), \
+                mock.patch.object(self.app.tray, "notify") as notify:
+            self.app.apply_config(dict(self.app.cfg, mouse_follow=True))
+            notify.assert_called()
+
+    @unittest.skipIf(WINDOWS, "needs a fake press")
+    def test_abandoned_capture_does_not_swallow_the_shortcut(self):
+        self.app.open_settings()
+        self.app.settings_win._start_capture()
+        self.app.settings_win.hide()
+        self.app._shortcut_pressed()
+        self.assertTrue(self.covered())
+
+
+@unittest.skipIf(WINDOWS, "clash is simulated")
+class NoShortcutTest(QtCase):
+    clash = {"<Control><Alt>F9"}
+
+    def test_never_blurs_without_a_way_back(self):
+        self.app.toggle()
+        self.assertFalse(self.app.covers.active())
+        self.assertTrue(self.app.settings_win.isVisible())
+        self.app.settings_win.close()
 
 
 class SettingsTest(QtCase):

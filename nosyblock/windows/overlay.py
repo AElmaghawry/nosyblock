@@ -33,16 +33,15 @@ def pointer_monitor():
 def shrink(pix, width, height, strength):
     """Blur by shrinking; the cover stretches it back. width/height are logical, so 150% screens
     (more pixels per letter) lose as much detail as 100% ones."""
+    pix = QPixmap(pix)
     pix.setDevicePixelRatio(1)
     f = max(2, int(strength))
     return pix.scaled(max(1, width // f), max(1, height // f), Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
 
 
-def blurred_snapshot(screen, strength):
-    pix = screen.grabWindow(0)
-    if pix.isNull():
-        return None
-    return shrink(pix, screen.geometry().width(), screen.geometry().height(), strength)
+def snapshot(screen):
+    """Sharp picture of a screen. Call BEFORE covering it."""
+    return screen.grabWindow(0)
 
 
 def draw_decoy(p, w, h):
@@ -71,23 +70,33 @@ def draw_decoy(p, w, h):
 
 
 class Cover(QWidget):
-    def __init__(self, screen, cfg, background):
+    def __init__(self, screen, cfg, picture):
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
                          | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_OpaquePaintEvent)
         self.setWindowTitle("NosyBlock cover")
-        self.cfg, self.bg = cfg, background
+        self.picture = picture  # kept in memory, so new settings never need the screen uncovered
+        self.box = QVBoxLayout(self)
+        self.box.setSizeConstraint(QLayout.SetNoConstraint)  # a long message must not widen the cover
+        self.label = None
         self.place(screen)
+        self.restyle(cfg)
+
+    def restyle(self, cfg):
+        self.cfg, self.bg = cfg, make_background(self.picture, self.width(), self.height(), cfg)
+        if self.label:
+            self.label.hide()
+            self.label.deleteLater()
+            self.label = None
         if cfg["show_message"] and (cfg["message"] or cfg["emoji"]):
-            box = QVBoxLayout(self)
-            box.setSizeConstraint(QLayout.SetNoConstraint)  # a long message must not widen the cover
             size = int(cfg["font_size"])
-            label = self._label(size)
-            while size > 10 and label.sizeHint().width() > screen.geometry().width() * 0.95:
+            self.label = self._label(size)
+            while size > 10 and self.label.sizeHint().width() > self.width() * 0.95:
                 size -= 2  # portrait or small screen: smaller text instead of a cut-off message
-                label = self._label(size)
-            box.addWidget(label, 0, Qt.AlignCenter)
+                self.label = self._label(size)
+            self.box.addWidget(self.label, 0, Qt.AlignCenter)
+        self.update()
 
     def place(self, screen):
         self.setScreen(screen)
@@ -125,13 +134,13 @@ class Cover(QWidget):
         p.end()
 
 
-def make_background(screen, cfg):
-    """Pixmap to show, or None for the drawn decoy. Call BEFORE covering that monitor."""
+def make_background(picture, width, height, cfg):
+    """Pixmap to show, or None for the drawn decoy (or, in blur mode, a failed capture)."""
     if cfg["mode"] == "decoy":
         img = cfg.get("decoy_image")
         pix = QPixmap(img) if img and os.path.isfile(img) else QPixmap()
         return None if pix.isNull() else pix
-    return blurred_snapshot(screen, cfg["strength"])
+    return None if picture.isNull() else shrink(picture, width, height, cfg["strength"])
 
 
 class Covers:
@@ -150,12 +159,16 @@ class Covers:
             elif self.windows[name].geometry() != screens[name].geometry():
                 self.windows[name].place(screens[name])  # never uncover a screen just because it was resized
         new = [n for n in wanted if n in screens and n not in self.windows]
-        bgs = {n: make_background(screens[n], cfg) for n in new}  # snapshot all before showing any
+        pictures = {n: snapshot(screens[n]) for n in new}  # snapshot all before showing any
         for n in new:
-            w = self.windows[n] = Cover(screens[n], cfg, bgs[n])
+            w = self.windows[n] = Cover(screens[n], cfg, pictures[n])
             w.show()
         self.keep_on_top()
         return bool(new)
+
+    def restyle(self, cfg):
+        for w in self.windows.values():
+            w.restyle(cfg)
 
     def keep_on_top(self):
         for w in self.windows.values():

@@ -39,6 +39,7 @@ class HotkeyWindow(QWidget):
     def __init__(self, pressed):
         super().__init__()
         self.pressed = pressed
+        self.setWindowTitle("NosyBlock shortcut")
         self.id, self.accel = 1, None
         self.hwnd = int(self.winId())
 
@@ -123,10 +124,10 @@ class App:
         self.covers = overlay.Covers()
         self.settings_win = None
         self.wifi_ok = winapi.wifi_state(self.cfg["networks"])
+        self.frozen = set()  # what mouse-follow covered when the network became unknown
         self.tray = Tray(self)
         self.hotkey = HotkeyWindow(self._shortcut_pressed)
-        if core.config_exists():
-            self._claim_shortcut()
+        self._claim_shortcut()
         self.preview_timer = QTimer(singleShot=True)
         self.preview_timer.timeout.connect(self._end_preview)
         for s in qapp.screens():
@@ -141,6 +142,7 @@ class App:
             t.timeout.connect(tick)
             t.start(ms)
             self.timers.append(t)
+        self._warn_if_follow_is_stuck()
 
     # ---- commands ----
     def handle(self, command):
@@ -166,7 +168,7 @@ class App:
                              % winapi.accel_label(self.cfg["shortcut"]), self.open_settings)
 
     def _shortcut_pressed(self):
-        if self.settings_win and self.settings_win.capturing:
+        if self.settings_win and self.settings_win.capturing and self.settings_win.isActiveWindow():
             self.settings_win.captured(self.hotkey.accel)
         else:
             self.toggle()
@@ -176,10 +178,13 @@ class App:
         mons = overlay.monitors()
         names = [n for n, _, _ in mons]
         primary = next((n for n, _, p in mons if p), names[0] if names else None)
-        sel = core.selected_screens(names, primary, self.cfg["screens"])
+        # Names are monitor models here, so another desk can match none of them: then use the default.
+        # shortcut: two identical monitors are told apart by order only; use serial numbers if that mixes them up
+        sel = (core.selected_screens(names, primary, self.cfg["screens"])
+               or core.selected_screens(names, primary, "secondary"))
         follow = self.cfg["mouse_follow"]
         if follow and self.wifi_ok is None and not self.manual:
-            return self.covers.active()  # network unknown: neither blur more nor reveal anything
+            return self.frozen & set(names)  # network unknown: neither blur more nor reveal anything
         follow = follow and self.wifi_ok
         ptr = overlay.pointer_monitor() if follow else None
         return core.screens_to_blur(names, sel, ptr, follow, self.manual)
@@ -194,6 +199,15 @@ class App:
         screen.geometryChanged.connect(self.refresh)
         self.refresh()
 
+    def _set_wifi(self, state):
+        if state is None and self.wifi_ok is not None:
+            self.frozen = set() if self.manual else self.covers.active()
+        self.wifi_ok = state
+
+    def _warn_if_follow_is_stuck(self):
+        if self.cfg["mouse_follow"] and self.wifi_ok is None:
+            self._wifi_unknown()
+
     def _wifi_unknown(self):
         self.tray.notify(WIFI_UNKNOWN + " Click to open that setting.",
                          lambda: QDesktopServices.openUrl(QUrl(winapi.LOCATION_SETTINGS)))
@@ -207,28 +221,27 @@ class App:
             self.manual = False
             self.refresh()  # mouse-follow (if on) decides what stays covered
             return
-        self.wifi_ok = winapi.wifi_state(self.cfg["networks"])
+        self._set_wifi(winapi.wifi_state(self.cfg["networks"]))
         if self.wifi_ok is None:
             if self.covers.active():
-                self.covers.clear()  # left over from mouse-follow: the user must be able to remove it
-                self.tray.update()
+                self.frozen = set()  # left over from mouse-follow: the user must be able to remove it
+                self.refresh()
             else:
                 self._wifi_unknown()
             return
         if not self.wifi_ok:
             return
+        if not self.hotkey.accel:
+            self._claim_shortcut()
+            if not self.hotkey.accel:  # covering every screen now would lock the user out
+                self.open_settings()
+                return
         self.manual = True
         self.refresh()
 
     def _redraw(self):
-        """Rebuild covers with new settings. Wait until the old ones are off the screen, or the new
-        snapshot would show them."""
-        was_covered = bool(self.covers.active())
-        self.covers.clear()
-        if was_covered:
-            QTimer.singleShot(100, self.refresh)
-        else:
-            self.refresh()
+        self.covers.restyle(self.cfg)
+        self.refresh()
 
     def preview(self, cfg, seconds=3):
         """Show the given settings for a few seconds without saving them."""
@@ -248,8 +261,9 @@ class App:
             self.preview_timer.stop()
             self.manual = self.before_preview[1]
         self.cfg = cfg
-        self.wifi_ok = winapi.wifi_state(cfg["networks"])
+        self._set_wifi(winapi.wifi_state(cfg["networks"]))
         self._redraw()
+        self._warn_if_follow_is_stuck()
 
     def set_mouse_follow(self, on):
         if self.preview_timer.isActive():
@@ -257,6 +271,7 @@ class App:
         self.cfg["mouse_follow"] = on
         core.save_config(self.cfg)
         self.refresh()
+        self._warn_if_follow_is_stuck()
 
     def _tick_mouse(self):
         self.covers.keep_on_top()  # the taskbar and other apps can be topmost too
@@ -267,7 +282,9 @@ class App:
         ok = winapi.wifi_state(self.cfg["networks"])
         if ok == self.wifi_ok:
             return
-        self.wifi_ok = ok
+        if self.preview_timer.isActive():
+            self._end_preview()  # a preview's covers must not be mistaken for mouse-follow's
+        self._set_wifi(ok)
         if ok is None:
             self._wifi_unknown()
         elif not ok and self.cfg["auto_unblur"]:
@@ -300,7 +317,7 @@ def serve(app):
             if sock.canReadLine():
                 command = bytes(sock.readLine().data()).decode().strip()
                 sock.write(b"%d\n" % os.getpid())
-                sock.flush()
+                sock.waitForBytesWritten(1000)
                 QTimer.singleShot(0, lambda: app.handle(command))
         sock.readyRead.connect(read)
         sock.disconnected.connect(sock.deleteLater)

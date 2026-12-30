@@ -102,8 +102,14 @@ def run_entry():
             return None
 
 
+def start():
+    subprocess.Popen([EXE, "--background"])
+    check(until(lambda: any(n.startswith("nosyblock-") for n in os.listdir(r"\\.\pipe\\")), 90), "app starts")
+
+
 def install():
-    check(run(SETUP, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=" + os.path.join(SHOTS, "setup.log")) == 0
+    check(run(SETUP, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=" + os.path.join(SHOTS, "setup.log"),
+              timeout=300) == 0
           and os.path.exists(EXE), "installer succeeds")
 
 
@@ -113,16 +119,26 @@ def uninstall():
 
 
 class Pattern(QWidget):
+    """Fine checkerboard: yellow on the left half, cyan on the right."""
+
     def paintEvent(self, _):
-        tile = QPixmap(4, 4)
-        tile.fill(Qt.white)
-        p = QPainter(tile)
-        p.fillRect(0, 0, 2, 2, Qt.black)
-        p.fillRect(2, 2, 2, 2, Qt.black)
-        p.end()
-        p = QPainter(self)
-        p.fillRect(self.rect(), QBrush(tile))
-        p.end()
+        half = self.width() // 2
+        for x, colour in ((0, Qt.yellow), (half, Qt.cyan)):
+            tile = QPixmap(4, 4)
+            tile.fill(colour)
+            p = QPainter(tile)
+            p.fillRect(0, 0, 2, 2, Qt.black)
+            p.fillRect(2, 2, 2, 2, Qt.black)
+            p.end()
+            p = QPainter(self)
+            p.fillRect(x, 0, self.width() - half, self.height(), QBrush(tile))
+            p.end()
+
+
+def still_a_blurred_picture():
+    img = screen.grabWindow(0).toImage()
+    left, right = (img.pixelColor(img.width() * n // 4, img.height() // 3) for n in (1, 3))
+    return left.red() > left.blue() + 40 and right.blue() > right.red() + 40
 
 
 class Red(QWidget):
@@ -151,24 +167,29 @@ check(until(lambda: visible("NosyBlock"), 60), "first toggle without settings op
 QTest.qWait(1000)
 shot("settings")
 check(not visible(COVER), "and does not blur")
-check(run(EXE, "--quit") == 0 and first.poll() is not None, "--quit returns after the running copy has exited")
+check(run(EXE, "--quit") == 0 and first.wait(5) is not None, "--quit returns after the running copy has exited")
 
 os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
 with open(CONFIG, "w", encoding="utf-8") as f:
     json.dump({"screens": "all", "show_message": False, "tint": 0, "strength": 20}, f)
-subprocess.Popen([EXE, "--background"])
+start()
 check(run(EXE, "--toggle") == 0, "--toggle reaches the running copy")
 check(until(cover_on_top_everywhere), "cover is on top everywhere")
 check(title_at(*middle) == COVER, "including the taskbar")
 QTest.qWait(500)
 shot("blurred")
 check(contrast() < 4, "test pattern is unreadable (contrast %.1f)" % contrast())
+check(still_a_blurred_picture(), "and it is a blurred picture, not a plain fill")
 
 red = Red(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
 red.setGeometry(100, 100, 300, 200)
 red.show()
-red.raise_()
-QTest.qWait(300)
+went_over = False
+for _ in range(200):  # the cover comes back within 150 ms, so try to catch the moment in between
+    user32.SetWindowPos(wintypes.HWND(int(red.winId())), wintypes.HWND(-1), 0, 0, 0, 0, 0x13)
+    went_over = went_over or title_at(*[int(v * screen.devicePixelRatio()) for v in (250, 200)]) != COVER
+    QTest.qWait(10)
+check(went_over, "another topmost window can get above the cover for a moment")
 check(until(cover_on_top_everywhere, 3), "cover returns above another topmost window")
 red.close()
 
@@ -178,6 +199,7 @@ check(until(lambda: not visible(COVER)) and until(lambda: contrast() > 40), "sec
 pattern.activateWindow()
 QTest.qWait(300)
 before = user32.GetForegroundWindow()
+check(before == int(pattern.winId()), "test window has focus")
 for flags in (0, 2):  # press, then release Ctrl+Alt+B
     for vk in (0x11, 0x12, 0x42):
         user32.keybd_event(vk, 0, flags, 0)
@@ -187,7 +209,7 @@ check(user32.GetForegroundWindow() == before, "focus stays in that app")
 install()  # upgrade while running and blurred
 check(not visible(COVER), "upgrade stops the running copy")
 install()  # upgrade while not running
-subprocess.Popen([EXE, "--background"])
+start()
 check(run(EXE, "--toggle") == 0 and until(lambda: visible(COVER)), "still works after an upgrade")
 
 for running in (True, False):

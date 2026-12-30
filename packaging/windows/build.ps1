@@ -1,4 +1,5 @@
 # Build dist\NosyBlock-Setup-<version>.exe. Needs Inno Setup 6 and: pip install -r packaging\windows\requirements.txt
+#Requires -Version 7.4
 $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location "$PSScriptRoot\..\.."

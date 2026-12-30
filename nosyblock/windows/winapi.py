@@ -157,10 +157,12 @@ class _Wlan:
         self.dll.WlanFreeMemory.restype = None
         ver, ptr = c_ulong(), c_void_p()
         if self.dll.WlanOpenHandle(2, None, byref(ver), byref(self.h)):
-            return self  # Wi-Fi service not running
-        if self.dll.WlanEnumInterfaces(self.h, None, byref(ptr)) == 0:
-            self.interfaces = _items(ptr, _Interface)
-            self.dll.WlanFreeMemory(ptr)
+            raise WifiUnknown("Wi-Fi service not answering")
+        if self.dll.WlanEnumInterfaces(self.h, None, byref(ptr)):
+            self.__exit__()
+            raise WifiUnknown("cannot list Wi-Fi adapters")
+        self.interfaces = _items(ptr, _Interface)
+        self.dll.WlanFreeMemory(ptr)
         return self
 
     def __exit__(self, *_):
@@ -201,6 +203,13 @@ def ssids_from_profile(xml):
 
 
 def saved_wifi_networks():
+    try:
+        return _saved_wifi_networks()
+    except WifiUnknown:
+        return []
+
+
+def _saved_wifi_networks():
     names = set()
     with _Wlan() as w:
         for i in w.interfaces:
