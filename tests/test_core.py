@@ -44,6 +44,16 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(got["strength"], core.DEFAULTS["strength"])
         self.assertEqual(got["networks"], [])
 
+    def test_picture_setting(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "config.json")
+            for raw, picture in (({"emoji": "👿"}, ""), ({"picture": "/x/dog.gif"}, "/x/dog.gif"), ({"picture": 5}, "")):
+                with open(p, "w") as f:
+                    json.dump(raw, f)
+                got = core.load_config(p)
+                self.assertEqual(got["picture"], picture)
+                self.assertEqual(got["emoji"], raw.get("emoji", ""))  # saved emoji are kept
+
     def test_out_of_range_and_bad_mode_fall_back(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "config.json")
@@ -88,6 +98,21 @@ class ScreensTest(unittest.TestCase):
 
     def test_unplugged_screen_ignored(self):
         self.assertEqual(core.screens_to_blur(["eDP-1"], ["DP-2-3"], "eDP-1", False, True), set())
+
+
+class CropTest(unittest.TestCase):
+    def test_same_scale(self):
+        self.assertEqual(core.crop_rect((1600, 0, 1920, 1080), (0, 0, 3520, 1080), (3520, 1080)),
+                         (1600, 0, 1920, 1080))
+
+    def test_scaled_picture_and_offset_origin(self):
+        self.assertEqual(core.crop_rect((0, 0, 800, 600), (-800, 0, 1600, 600), (3200, 1200)),
+                         (1600, 0, 1600, 1200))
+
+    def test_never_leaves_picture(self):
+        x, y, w, h = core.crop_rect((1600, 0, 1920, 1080), (0, 0, 3520, 1080), (3519, 1079))
+        self.assertLessEqual(x + w, 3519)
+        self.assertLessEqual(y + h, 1079)
 
 
 class KeybindingTest(unittest.TestCase):

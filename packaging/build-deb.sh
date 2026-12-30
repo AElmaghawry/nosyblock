@@ -19,12 +19,13 @@ Section: utils
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.8), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1 | gir1.2-appindicator3-0.1, wireless-tools, network-manager
+Recommends: gnome-screenshot
 Maintainer: AElmaghawry <AElmaghawry@users.noreply.github.com>
 Homepage: https://github.com/AElmaghawry/nosyblock
 Description: Blur your screen from curious eyes with one shortcut
  NosyBlock covers chosen monitors with a blurred snapshot or a decoy
  screen at the press of a shortcut, can follow your mouse, only works on
- Wi-Fi networks you allow, and shows an optional message. GNOME on X11.
+ Wi-Fi networks you allow, and shows an optional message. GNOME on X11 or Wayland.
 CTL
 printf '#!/bin/sh\nset -e\ncommand -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -qtf /usr/share/icons/hicolor || true\n' > "$PKG/DEBIAN/postinst"
 chmod 755 "$PKG/DEBIAN/postinst"

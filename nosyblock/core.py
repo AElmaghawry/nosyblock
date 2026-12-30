@@ -16,7 +16,9 @@ QUOTES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "quotes.j
 DEFAULTS = {
     "message": "Curiosity is great — just not on my screen.",
     "author": "",
-    "emoji": "👿",
+    "show_picture": True,
+    "picture": "",            # image or animated GIF, shown with or without the message
+    "emoji": "",
     "show_message": True,
     "font_size": 44,
     "shortcut": "<Super>b",
@@ -134,6 +136,14 @@ def screens_to_blur(monitors, selected, pointer, mouse_follow, manual):
     if mouse_follow:
         return sel - {pointer}
     return set()
+
+
+def crop_rect(geom, bounds, size):
+    """Where geom (x, y, w, h) lies in a size=(w, h) picture of the whole desktop bounds (x, y, w, h)."""
+    sx, sy = size[0] / bounds[2], size[1] / bounds[3]
+    x, y = round((geom[0] - bounds[0]) * sx), round((geom[1] - bounds[1]) * sy)
+    x, y = min(max(x, 0), size[0] - 1), min(max(y, 0), size[1] - 1)
+    return (x, y, max(1, min(round(geom[2] * sx), size[0] - x)), max(1, min(round(geom[3] * sy), size[1] - y)))
 
 
 # ---- Keybindings ----
