@@ -97,11 +97,11 @@ def contrast():
 
 
 def run_entry():
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN) as k:
-        try:
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN) as k:
             return winreg.QueryValueEx(k, "NosyBlock")[0]
-        except FileNotFoundError:
-            return None
+    except FileNotFoundError:
+        return None
 
 
 def start():

@@ -60,11 +60,11 @@ class Win32Test(unittest.TestCase):
         import winreg
 
         def value():
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, winapi.RUN_KEY) as k:
-                try:
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, winapi.RUN_KEY) as k:
                     return winreg.QueryValueEx(k, winapi.RUN_NAME)[0]
-                except FileNotFoundError:
-                    return None
+            except FileNotFoundError:  # a fresh Windows has no Run key at all
+                return None
         before = value()
         self.addCleanup(lambda: winapi.set_autostart(bool(before)))
         winapi.set_autostart(True)
