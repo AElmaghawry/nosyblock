@@ -8,7 +8,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
-from . import core  # noqa: E402
+from . import core, gnome  # noqa: E402
 
 CSS = b"""
 .nosy-msg { background: rgba(0,0,0,0.6); color: white; padding: 30px 50px; border-radius: 20px; }
@@ -32,13 +32,16 @@ def monitors():
     d = Gdk.Display.get_default()
     out = []
     seen = set()
+    real = gnome.connectors() if gnome.is_wayland() else {}
     for i in range(d.get_n_monitors()):
         m = d.get_monitor(i)
         name = m.get_model() or "monitor-%d" % i  # on X11 this is the connector, e.g. DP-1
+        g, sf = m.get_geometry(), m.get_scale_factor()
+        name = real.get((g.x * sf, g.y * sf), name)
         if name in seen:
             name = "%s-%d" % (name, i)
         seen.add(name)
-        out.append((name, m.get_geometry(), m.is_primary()))
+        out.append((name, g, m.is_primary()))
     return out
 
 
@@ -51,9 +54,36 @@ def pointer_monitor():
     return None
 
 
-def blurred_snapshot(g, strength):
-    root = Gdk.get_default_root_window()
-    pix = Gdk.pixbuf_get_from_window(root, g.x, g.y, g.width, g.height)
+def _desktop_picture():
+    """Whole desktop as a pixbuf, or None. Slow (~1 s), so take one and share it between screens."""
+    png = gnome.screenshot()
+    if not png:
+        return None
+    loader = GdkPixbuf.PixbufLoader()
+    try:
+        loader.write(png)
+        loader.close()
+    except GLib.Error:
+        return None
+    return loader.get_pixbuf()
+
+
+def _crop(shot, g):
+    geoms = [m[1] for m in monitors()]
+    x, y = min(m.x for m in geoms), min(m.y for m in geoms)
+    bounds = (x, y, max(m.x + m.width for m in geoms) - x, max(m.y + m.height for m in geoms) - y)
+    return shot.new_subpixbuf(*core.crop_rect((g.x, g.y, g.width, g.height), bounds,
+                                              (shot.get_width(), shot.get_height())))
+
+
+def snapshot(g, shot=None):
+    """Sharp picture of one screen, or None. Call BEFORE covering it."""
+    if gnome.is_wayland():
+        return _crop(shot, g) if shot else None
+    return Gdk.pixbuf_get_from_window(Gdk.get_default_root_window(), g.x, g.y, g.width, g.height)
+
+
+def blurred(pix, g, strength):
     if pix is None:
         return None
     f = max(2, int(strength))
@@ -87,24 +117,86 @@ def draw_decoy(cr, w, h):
         n += 1
 
 
+def load_picture(path, max_w, max_h):
+    """Widget showing an image or animated GIF, shrunk to fit; None if there is nothing to show."""
+    if not path or not os.path.isfile(path):
+        return None
+    try:
+        anim = GdkPixbuf.PixbufAnimation.new_from_file(path)
+    except GLib.Error:
+        return None
+
+    def fit(pix):
+        f = min(1, max_w / pix.get_width(), max_h / pix.get_height())
+        if f == 1:
+            return pix
+        return pix.scale_simple(max(1, int(pix.get_width() * f)), max(1, int(pix.get_height() * f)),
+                                GdkPixbuf.InterpType.BILINEAR)
+
+    if anim.is_static_image():
+        pix = anim.get_static_image()
+        return Gtk.Image.new_from_pixbuf(fit(pix.apply_embedded_orientation() or pix))  # phone photos
+    if anim.get_width() <= max_w and anim.get_height() <= max_h:
+        return Gtk.Image.new_from_animation(anim)
+    # Gtk.Image cannot scale an animation, so step through the frames here
+    img, it, timer = Gtk.Image(), anim.get_iter(None), [0]
+
+    def step():
+        it.advance(None)
+        img.set_from_pixbuf(fit(it.get_pixbuf()))
+        delay = it.get_delay_time()  # -1 = last frame stays
+        timer[0] = GLib.timeout_add(max(delay, 20), step) if delay >= 0 else 0
+        return False
+
+    def stop(_img):
+        if timer[0]:
+            GLib.source_remove(timer[0])
+            timer[0] = 0
+
+    img.connect("destroy", stop)
+    step()
+    return img
+
+
 class Cover(Gtk.Window):
-    def __init__(self, geom, cfg, background):
+    def __init__(self, geom, cfg, picture):
         super().__init__(type=Gtk.WindowType.POPUP)
         _ensure_css()
-        self.cfg, self.bg = cfg, background
+        self.geom, self.picture = geom, picture  # kept in memory, so new settings never need the screen uncovered
         self.rect = (geom.x, geom.y, geom.width, geom.height)
         self.set_keep_above(True)
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.move(geom.x, geom.y)
         self.resize(geom.width, geom.height)
+        self.restyle(cfg)
+
+    def restyle(self, cfg):
+        geom = self.geom
+        self.cfg, self.bg = cfg, make_background(geom, cfg, self.picture)
+        if self.get_child():
+            self.get_child().destroy()
         ov = Gtk.Overlay()
         area = Gtk.DrawingArea()
         area.connect("draw", self._draw)
         ov.add(area)
-        if cfg["show_message"] and (cfg["message"] or cfg["emoji"]):
-            ov.add_overlay(self._label())
+        text = cfg["show_message"] and (cfg["message"] or cfg["emoji"])
+        picture = load_picture(cfg["picture"], geom.width * 0.8, geom.height * 0.5) if cfg["show_picture"] else None
+        if text or picture:
+            ov.add_overlay(self._card(text, picture))
         self.add(ov)
+        ov.show_all()
+
+    def _card(self, text, picture):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        box.set_halign(Gtk.Align.CENTER)
+        box.set_valign(Gtk.Align.CENTER)
+        if text:
+            box.get_style_context().add_class("nosy-msg")  # dark card only behind text
+            box.pack_start(self._label(), False, False, 0)
+        if picture:
+            box.pack_start(picture, False, False, 0)
+        return box
 
     def _label(self):
         c = self.cfg
@@ -119,9 +211,6 @@ class Cover(Gtk.Window):
         lbl = Gtk.Label()
         lbl.set_markup('<span size="%d">%s</span>' % (int(c["font_size"]) * 1000, "\n".join(parts)))
         lbl.set_justify(Gtk.Justification.CENTER)
-        lbl.set_halign(Gtk.Align.CENTER)
-        lbl.set_valign(Gtk.Align.CENTER)
-        lbl.get_style_context().add_class("nosy-msg")
         return lbl
 
     def _draw(self, area, cr):
@@ -142,8 +231,8 @@ class Cover(Gtk.Window):
         return False
 
 
-def make_background(geom, cfg):
-    """Pixbuf to show, or None for the drawn decoy. Call BEFORE covering that monitor."""
+def make_background(geom, cfg, picture):
+    """Pixbuf to show, or None for the drawn decoy (or, in blur mode, when there is no picture)."""
     if cfg["mode"] == "decoy":
         img = cfg.get("decoy_image")
         if img and os.path.isfile(img):
@@ -152,7 +241,7 @@ def make_background(geom, cfg):
             except GLib.Error:
                 pass
         return None
-    return blurred_snapshot(geom, cfg["strength"])
+    return blurred(picture, geom, cfg["strength"])
 
 
 class Covers:
@@ -170,14 +259,20 @@ class Covers:
             if name not in wanted or g is None or moved:
                 self.windows.pop(name).destroy()
         new = [n for n in wanted if n in geoms and n not in self.windows]
-        bgs = {n: make_background(geoms[n], cfg) for n in new}  # snapshot all before showing any
+        shot = _desktop_picture() if new and cfg["mode"] == "blur" and gnome.is_wayland() else None
+        pictures = {n: snapshot(geoms[n], shot) for n in new}  # snapshot all before showing any
         created = False
         for n in new:
-            w = Cover(geoms[n], cfg, bgs[n])
+            w = Cover(geoms[n], cfg, pictures[n])
             w.show_all()
             self.windows[n] = w
             created = True
         return created
+
+    def restyle(self, cfg):
+        """Apply new settings to the covers on screen, without uncovering anything."""
+        for w in self.windows.values():
+            w.restyle(cfg)
 
     def clear(self):
         self.set(set(), None)

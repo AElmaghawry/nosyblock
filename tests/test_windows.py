@@ -10,11 +10,13 @@ from nosyblock import core
 from nosyblock.windows import winapi
 
 WINDOWS = sys.platform == "win32"
+HERE = os.path.dirname(os.path.abspath(__file__))
+BLINK, ROTATED = os.path.join(HERE, "blink.gif"), os.path.join(HERE, "rotated.jpg")  # 300×200, 40×20 turned
 if not WINDOWS:
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
 try:
     from PySide6.QtCore import QEvent, Qt
-    from PySide6.QtGui import QColor, QKeyEvent, QPixmap
+    from PySide6.QtGui import QColor, QKeyEvent, QMovie, QPixmap
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QLabel
 except ImportError:
@@ -151,6 +153,48 @@ class OverlayTest(QtCase):
             img = cover.grab().toImage()
             colours = {img.pixel(x, y) for x in range(0, img.width(), 7) for y in range(0, img.height(), 7)}
             self.assertGreater(len(colours), 3)
+
+
+class PictureTest(QtCase):
+    def cover(self, **cfg):
+        self.app.cfg.update(cfg)
+        self.app.toggle()
+        return next(iter(self.app.covers.windows.values()))
+
+    def test_message_and_picture_are_independent(self):
+        cover = self.cover(picture=BLINK)
+        for message in (True, False):
+            for picture in (True, False):
+                cover.restyle(dict(cover.cfg, show_message=message, show_picture=picture))
+                self.assertEqual(bool(cover.label), message)
+                self.assertEqual(bool(cover.card and cover.card.findChildren(QMovie)), picture)
+                self.assertEqual(bool(cover.card), message or picture)
+
+    def test_gif_moves_and_stops_when_replaced(self):
+        cover = self.cover(picture=BLINK, show_message=False)
+        movie = cover.card.findChild(QMovie)
+        frames = set()
+        movie.frameChanged.connect(frames.add)
+        QTest.qWait(800)
+        self.assertEqual(frames, {0, 1})
+        cover.restyle(dict(cover.cfg, picture=""))
+        self.assertEqual(movie.state(), QMovie.NotRunning)
+        self.assertIsNone(cover.card)
+
+    def test_sizes(self):
+        load = self.overlay.load_picture
+        self.assertEqual(load(ROTATED, 500, 500).pixmap().size().toTuple(), (20, 40))  # turned, not enlarged
+        self.assertEqual(load(ROTATED, 500, 10).pixmap().size().toTuple(), (5, 10))
+        label = load(BLINK, 150, 150)
+        self.assertEqual(label.movie().scaledSize().toTuple(), (150, 100))
+
+    def test_missing_or_broken_file_is_skipped(self):
+        with tempfile.TemporaryDirectory() as d:
+            broken = os.path.join(d, "x.gif")
+            with open(BLINK, "rb") as src, open(broken, "wb") as f:
+                f.write(src.read(20))
+            for path in ("", os.path.join(d, "nope.png"), d, broken):
+                self.assertIsNone(self.overlay.load_picture(path, 100, 100), path)
 
 
 class AppTest(QtCase):
@@ -312,7 +356,9 @@ class SettingsTest(QtCase):
     def test_save_applies(self):
         self.press(0x4B, Qt.Key_K, Qt.ControlModifier | Qt.AltModifier)
         self.win.mode.setCurrentIndex(1)
+        self.win.images["picture"].setText(BLINK)
         self.win._save()
+        self.assertEqual(self.app.cfg["picture"], BLINK)
         saved = core.save_config.call_args[0][0]
         self.assertEqual((saved["mode"], saved["shortcut"]), ("decoy", "<Control><Alt>k"))
         self.assertEqual(self.app.hotkey.accel, "<Control><Alt>k")

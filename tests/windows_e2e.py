@@ -224,8 +224,22 @@ check(user32.GetForegroundWindow() == before, "focus stays in that app")
 install()  # upgrade while running and blurred
 check(not visible(COVER), "upgrade stops the running copy")
 install()  # upgrade while not running
+with open(CONFIG, "w", encoding="utf-8") as f:
+    json.dump({"screens": "all", "show_message": False, "tint": 0,
+               "picture": os.path.join(os.path.dirname(os.path.abspath(__file__)), "blink.gif")}, f)
 start()
 check(run(EXE, "--toggle") == 0 and until(lambda: visible(COVER)), "still works after an upgrade")
+
+
+def centre_colour():
+    img = screen.grabWindow(0).toImage()
+    c = img.pixelColor(img.width() // 2, img.height() // 2)
+    return "red" if c.red() > 200 > c.blue() else "blue" if c.blue() > 200 > c.red() else "other"
+
+
+colours = set()
+check(until(lambda: colours.add(centre_colour()) or {"red", "blue"} <= colours, 15), "GIF is shown and moves")
+shot("gif")
 
 for running in (True, False):
     if not running:

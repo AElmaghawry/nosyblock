@@ -1,11 +1,21 @@
 """NosyBlock background app: shortcut toggle, mouse-follow, Wi-Fi guard, top-bar icon."""
 import datetime
+import os
 import sys
 
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
+
+# Only X11 windows can cover the whole screen, top bar included, so on Wayland run through Xwayland.
+# GTK reads this at import; restore it so child processes keep their own backend.
+_backend = os.environ.get("GDK_BACKEND")
+os.environ["GDK_BACKEND"] = "x11"
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+if _backend is None:
+    del os.environ["GDK_BACKEND"]
+else:
+    os.environ["GDK_BACKEND"] = _backend
 
 from . import __version__, core, gnome, overlay  # noqa: E402
 
@@ -29,7 +39,8 @@ class App(Gtk.Application):
         self.covers = None
         self.tray = None
         self.settings_win = None
-        self.preview_until = 0
+        self.preview_timer = 0
+        self.before_preview = False
 
     # ---- lifecycle ----
     def do_startup(self):
@@ -77,13 +88,12 @@ class App(Gtk.Application):
         names = [n for n, _, _ in mons]
         primary = next((n for n, _, p in mons if p), names[0] if names else None)
         sel = core.selected_screens(names, primary, self.cfg["screens"])
-        follow = self.cfg["mouse_follow"] and self.wifi_ok
+        # Xwayland cannot see the pointer over native Wayland windows, so no mouse-follow there
+        follow = self.cfg["mouse_follow"] and self.wifi_ok and not gnome.is_wayland()
         ptr = overlay.pointer_monitor() if follow else None
         return core.screens_to_blur(names, sel, ptr, follow, self.manual)
 
     def refresh(self):
-        if gnome.is_wayland():
-            return
         if self.covers.set(self._wanted(), self.cfg):
             self.stats = core.bump_stats(self.stats, _today())
             core.save_json(self.stats, core.STATS_PATH)
@@ -93,34 +103,38 @@ class App(Gtk.Application):
     def toggle(self):
         """Shortcut: force-blur all chosen screens, or go back to normal / mouse-follow."""
         if self.manual:
-            self.manual = False
+            self.manual = self.before_preview = False
             self.refresh()  # mouse-follow (if on) decides what stays covered
             return
         self.wifi_ok = core.wifi_allowed(core.current_ssid(), self.cfg["networks"])
         if not self.wifi_ok:
             return
-        self.manual = True
+        self.manual = self.before_preview = True
         self.refresh()
 
     def preview(self, cfg, seconds=3):
         """Show the given settings for a few seconds without saving them."""
+        if self.preview_timer:
+            GLib.source_remove(self.preview_timer)
+        else:
+            self.before_preview = self.manual
         saved, self.cfg = self.cfg, cfg
-        self.covers.clear()
+        self.covers.restyle(cfg)
         self.manual = True
         self.refresh()
         self.cfg = saved
 
         def end():
-            self.manual = False
-            self.covers.clear()
-            if self.tray:
-                self.tray.update()
+            self.preview_timer = 0
+            self.manual = self.before_preview  # stay blurred if the user already was
+            self.covers.restyle(self.cfg)
+            self.refresh()
             return False
-        GLib.timeout_add_seconds(seconds, end)
+        self.preview_timer = GLib.timeout_add_seconds(seconds, end)
 
     def apply_config(self, cfg):
         self.cfg = cfg
-        self.covers.clear()
+        self.covers.restyle(cfg)
         self.wifi_ok = core.wifi_allowed(core.current_ssid(), cfg["networks"])
         self.refresh()
 
@@ -140,7 +154,7 @@ class App(Gtk.Application):
         if ok != self.wifi_ok:
             self.wifi_ok = ok
             if not ok and self.cfg["auto_unblur"]:
-                self.manual = False
+                self.manual = self.before_preview = False
             self.refresh()
         return True
 

@@ -42,9 +42,10 @@ class SettingsWindow(QWidget):
         self.cfg = copy.deepcopy(app.cfg)
         self.quotes = core.load_quotes()
         self.capturing = False
+        self.images = {}  # config key -> path field
         self.setWindowTitle("NosyBlock")
         self.setStyleSheet(CSS)
-        self.resize(620, 720)
+        self.resize(660, 720)
         outer = QVBoxLayout(self)
         outer.addLayout(self._header())
         self.stats = QLabel("👀 Blurred %d× today · %d total" % (app.today_count(), app.stats.get("total", 0)))
@@ -52,7 +53,7 @@ class SettingsWindow(QWidget):
         body = QWidget()
         col = QVBoxLayout(body)
         for title, rows in (("SCREENS", self._screens()), ("LOOK", self._look()),
-                            ("MESSAGE", self._message()), ("SHORTCUT", self._shortcut()),
+                            ("MESSAGE", self._message()), ("PICTURE", self._picture()), ("SHORTCUT", self._shortcut()),
                             ("AUTOMATIC", self._automatic()), ("WI-FI", self._wifi()),
                             ("SYSTEM", self._system())):
             col.addWidget(_named(QLabel(title), "title"))
@@ -103,6 +104,27 @@ class SettingsWindow(QWidget):
         sl.valueChanged.connect(lambda v: self.cfg.__setitem__(key, round(v * unit, 2)))
         return sl
 
+    def _image(self, key, empty):
+        """Path field with a Browse button; clear the field for none."""
+        field = self.images[key] = QLineEdit(self.cfg[key])
+        field.setPlaceholderText(empty)
+        field.setClearButtonEnabled(True)
+        field.setAccessibleName("Image file")
+
+        def pick():
+            path, _ = QFileDialog.getOpenFileName(self, "Choose an image", field.text(),
+                                                  "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)")
+            if path:
+                field.setText(path)
+        browse = QPushButton("Browse…")
+        browse.clicked.connect(pick)
+        both = QWidget()
+        box = QHBoxLayout(both)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(field)
+        box.addWidget(browse)
+        return both
+
     # ---- sections ----
     def _header(self):
         box = QHBoxLayout()
@@ -142,26 +164,10 @@ class SettingsWindow(QWidget):
         self.mode.addItem("Decoy (fake busy screen)", "decoy")
         self.mode.setCurrentIndex(self.mode.findData(self.cfg["mode"]))
         self.mode.currentIndexChanged.connect(self._sync_visibility)
-        self.decoy = QLineEdit(self.cfg["decoy_image"])
-        self.decoy.setPlaceholderText("built-in")
-        self.decoy.setClearButtonEnabled(True)
-        browse = QPushButton("Browse…")
-        browse.clicked.connect(self._pick_decoy)
-        pick = QWidget()
-        box = QHBoxLayout(pick)
-        box.setContentsMargins(0, 0, 0, 0)
-        box.addWidget(self.decoy)
-        box.addWidget(browse)
-        self.decoy_row = self._row("Decoy image", pick, "Leave empty for a built-in fake code editor")
+        self.decoy_row = self._row("Decoy image", self._image("decoy_image", "built-in"), "Leave empty for a built-in fake code editor")
         self.blur_rows = [self._row("Blur strength", self._scale("strength", 5, 40, 1)),
                           self._row("Tint", self._scale("tint", -20, 20, 1, 0.05), "left = lighter · right = darker")]
         return [self._row("Mode", self.mode), self.decoy_row] + self.blur_rows
-
-    def _pick_decoy(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Decoy image", self.decoy.text(),
-                                              "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)")
-        if path:
-            self.decoy.setText(path)
 
     def _message(self):
         self.quote = QComboBox()
@@ -184,6 +190,10 @@ class SettingsWindow(QWidget):
                 self._row("Quote", self.quote), self.custom_row,
                 self._row("Emoji", self.emoji, "Press Windows + . to pick one, or leave empty"),
                 self._row("Text size", self._scale("font_size", 20, 80, 2))]
+
+    def _picture(self):
+        return [self._row("Show a picture", self._switch("show_picture"), "Works with or without a message"),
+                self._row("Picture", self._image("picture", "none"), "Any image or animated GIF")]
 
     def _shortcut(self):
         self.accel_btn = QPushButton()
@@ -301,7 +311,7 @@ class SettingsWindow(QWidget):
         c["screens"] = "all" if self.all_check.isChecked() else \
             [n for n, cb in self.screen_checks.items() if cb.isChecked()]
         c["mode"] = self.mode.currentData()
-        c["decoy_image"] = self.decoy.text().strip()
+        c.update((key, field.text().strip()) for key, field in self.images.items())
         q = self.quote.currentData()
         c["message"], c["author"] = (q["text"], q["author"]) if q else (self.custom.text().strip(), "")
         c["emoji"] = self.emoji.text().strip()
