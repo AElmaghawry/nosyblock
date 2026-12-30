@@ -91,6 +91,15 @@ def start_menu_closed():
     return False
 
 
+def pattern_in_front():
+    """The runner's own terminal can pop up over the pattern. Topmost and back again brings ours forward."""
+    for order in (-1, -2):
+        user32.SetWindowPos(wintypes.HWND(int(pattern.winId())), wintypes.HWND(order), 0, 0, 0, 0, 0x13)
+    QTest.qWait(200)
+    w, h = size()
+    return all(title_at(x, y) == "test pattern" for x in range(2, w, w // 24) for y in range(2, h - 100, h // 16))
+
+
 def cover_on_top_everywhere():
     w, h = size()
     return all(title_at(x, y) == COVER for x in range(2, w, w // 24) for y in [*range(2, h, h // 16), h - 2])
@@ -187,6 +196,7 @@ with open(CONFIG, "w", encoding="utf-8") as f:
     json.dump({"screens": "all", "show_message": False, "tint": 0, "strength": 20}, f)
 start()
 check(until(start_menu_closed), "Start menu is closed")
+check(until(pattern_in_front), "test pattern is in front")
 check(run(EXE, "--toggle") == 0, "--toggle reaches the running copy")
 check(until(cover_on_top_everywhere), "cover is on top everywhere")
 check(title_at(*middle) == COVER, "including the taskbar")
@@ -211,6 +221,7 @@ run(EXE, "--toggle")
 check(until(lambda: not visible(COVER)) and until(lambda: contrast() > 40), "second toggle shows the screen again")
 
 check(until(start_menu_closed), "Start menu is still closed")
+check(until(pattern_in_front), "test pattern is still in front")
 pattern.activateWindow()
 QTest.qWait(300)
 before = user32.GetForegroundWindow()
