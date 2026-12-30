@@ -76,11 +76,14 @@ def _crop(shot, g):
                                               (shot.get_width(), shot.get_height())))
 
 
-def blurred_snapshot(g, strength, shot=None):
+def snapshot(g, shot=None):
+    """Sharp picture of one screen, or None. Call BEFORE covering it."""
     if gnome.is_wayland():
-        pix = _crop(shot, g) if shot else None
-    else:
-        pix = Gdk.pixbuf_get_from_window(Gdk.get_default_root_window(), g.x, g.y, g.width, g.height)
+        return _crop(shot, g) if shot else None
+    return Gdk.pixbuf_get_from_window(Gdk.get_default_root_window(), g.x, g.y, g.width, g.height)
+
+
+def blurred(pix, g, strength):
     if pix is None:
         return None
     f = max(2, int(strength))
@@ -182,16 +185,23 @@ def load_picture(path, max_w, max_h):
 
 
 class Cover(Gtk.Window):
-    def __init__(self, geom, cfg, background):
+    def __init__(self, geom, cfg, picture):
         super().__init__(type=Gtk.WindowType.POPUP)
         _ensure_css()
-        self.cfg, self.bg = cfg, background
+        self.geom, self.picture = geom, picture  # kept in memory, so new settings never need the screen uncovered
         self.rect = (geom.x, geom.y, geom.width, geom.height)
         self.set_keep_above(True)
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.move(geom.x, geom.y)
         self.resize(geom.width, geom.height)
+        self.restyle(cfg)
+
+    def restyle(self, cfg):
+        geom = self.geom
+        self.cfg, self.bg = cfg, make_background(geom, cfg, self.picture)
+        if self.get_child():
+            self.get_child().destroy()
         ov = Gtk.Overlay()
         area = Gtk.DrawingArea()
         area.connect("draw", self._draw)
@@ -201,6 +211,7 @@ class Cover(Gtk.Window):
         if text or picture:
             ov.add_overlay(self._card(text, picture))
         self.add(ov)
+        ov.show_all()
 
     def _card(self, text, picture):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
@@ -246,8 +257,8 @@ class Cover(Gtk.Window):
         return False
 
 
-def make_background(geom, cfg, shot=None):
-    """Pixbuf to show, or None for the drawn decoy. Call BEFORE covering that monitor."""
+def make_background(geom, cfg, picture):
+    """Pixbuf to show, or None for the drawn decoy (or, in blur mode, when there is no picture)."""
     if cfg["mode"] == "decoy":
         img = cfg.get("decoy_image")
         if img and os.path.isfile(img):
@@ -256,7 +267,7 @@ def make_background(geom, cfg, shot=None):
             except GLib.Error:
                 pass
         return None
-    return blurred_snapshot(geom, cfg["strength"], shot)
+    return blurred(picture, geom, cfg["strength"])
 
 
 class Covers:
@@ -275,14 +286,19 @@ class Covers:
                 self.windows.pop(name).destroy()
         new = [n for n in wanted if n in geoms and n not in self.windows]
         shot = _desktop_picture() if new and cfg["mode"] == "blur" and gnome.is_wayland() else None
-        bgs = {n: make_background(geoms[n], cfg, shot) for n in new}  # snapshot all before showing any
+        pictures = {n: snapshot(geoms[n], shot) for n in new}  # snapshot all before showing any
         created = False
         for n in new:
-            w = Cover(geoms[n], cfg, bgs[n])
+            w = Cover(geoms[n], cfg, pictures[n])
             w.show_all()
             self.windows[n] = w
             created = True
         return created
+
+    def restyle(self, cfg):
+        """Apply new settings to the covers on screen, without uncovering anything."""
+        for w in self.windows.values():
+            w.restyle(cfg)
 
     def clear(self):
         self.set(set(), None)

@@ -81,6 +81,7 @@ No. It is a still picture taken when you press the shortcut, so nothing new can 
 **Which Ubuntu versions?**
 20.04, 22.04 and 24.04 with GNOME, on Xorg or Wayland. On Wayland, Blur mode needs the `gnome-screenshot`
 package (installed with NosyBlock); without it you get a plain dark screen instead.
+On Wayland, screens with different or fractional scaling (like 125%) are not tested yet: check that the right screen is blurred.
 
 ---
 

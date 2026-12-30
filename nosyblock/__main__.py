@@ -41,7 +41,8 @@ class App(Gtk.Application):
         self.covers = None
         self.tray = None
         self.settings_win = None
-        self.preview_until = 0
+        self.preview_timer = 0
+        self.before_preview = False
 
     # ---- lifecycle ----
     def do_startup(self):
@@ -104,34 +105,38 @@ class App(Gtk.Application):
     def toggle(self):
         """Shortcut: force-blur all chosen screens, or go back to normal / mouse-follow."""
         if self.manual:
-            self.manual = False
+            self.manual = self.before_preview = False
             self.refresh()  # mouse-follow (if on) decides what stays covered
             return
         self.wifi_ok = core.wifi_allowed(core.current_ssid(), self.cfg["networks"])
         if not self.wifi_ok:
             return
-        self.manual = True
+        self.manual = self.before_preview = True
         self.refresh()
 
     def preview(self, cfg, seconds=3):
         """Show the given settings for a few seconds without saving them."""
+        if self.preview_timer:
+            GLib.source_remove(self.preview_timer)
+        else:
+            self.before_preview = self.manual
         saved, self.cfg = self.cfg, cfg
-        self.covers.clear()
+        self.covers.restyle(cfg)
         self.manual = True
         self.refresh()
         self.cfg = saved
 
         def end():
-            self.manual = False
-            self.covers.clear()
-            if self.tray:
-                self.tray.update()
+            self.preview_timer = 0
+            self.manual = self.before_preview  # stay blurred if the user already was
+            self.covers.restyle(self.cfg)
+            self.refresh()
             return False
-        GLib.timeout_add_seconds(seconds, end)
+        self.preview_timer = GLib.timeout_add_seconds(seconds, end)
 
     def apply_config(self, cfg):
         self.cfg = cfg
-        self.covers.clear()
+        self.covers.restyle(cfg)
         self.wifi_ok = core.wifi_allowed(core.current_ssid(), cfg["networks"])
         self.refresh()
 
@@ -151,7 +156,7 @@ class App(Gtk.Application):
         if ok != self.wifi_ok:
             self.wifi_ok = ok
             if not ok and self.cfg["auto_unblur"]:
-                self.manual = False
+                self.manual = self.before_preview = False
             self.refresh()
         return True
 
