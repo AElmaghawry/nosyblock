@@ -42,6 +42,8 @@ def check(ok, what):
     print(("PASS  " if ok else "FAIL  ") + what, flush=True)
     if not ok:
         shot("failure")
+        w, h = size()
+        print("windows on top:", {title_at(x, y) for x in range(2, w, w // 24) for y in range(2, h, h // 16)})
         raise SystemExit(1)
 
 

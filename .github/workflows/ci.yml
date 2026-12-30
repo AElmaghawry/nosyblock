@@ -43,6 +43,13 @@ jobs:
         with:
           name: windows-installer
           path: dist
+      - name: Close the first-sign-in privacy page that covers the runner's desktop
+        run: |
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          Get-Process WWAHost, *CloudExperienceHost*, UserOOBEBroker -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+          Start-Sleep 5
+          Get-Process | Where-Object MainWindowHandle | Format-Table Name, Id, MainWindowTitle
       - run: python tests/windows_e2e.py (Get-Item dist/NosyBlock-Setup-*.exe).FullName screenshots
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         if: always()
