@@ -89,7 +89,7 @@ python3 -m nosyblock --settings  # run from source
 packaging/build-deb.sh           # build dist/nosyblock_<version>_all.deb
 ```
 
-To make a new release: change `__version__` in `nosyblock/__main__.py`, add a line to `CHANGELOG.md`,
+To make a new release: change `__version__` in `nosyblock/__init__.py`, add a line to `CHANGELOG.md`,
 and push a tag like `v0.2.0`. GitHub builds the `.deb` and publishes it automatically.
 
 Where things are saved: settings in `~/.config/nosyblock/`, counter in `~/.local/share/nosyblock/`.

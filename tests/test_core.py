@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import tempfile
 import unittest
 
@@ -52,6 +53,28 @@ class ConfigTest(unittest.TestCase):
             got = core.load_config(p)
         for k in ("strength", "font_size", "tint", "mode"):
             self.assertEqual(got[k], core.DEFAULTS[k])
+
+
+class PlatformTest(unittest.TestCase):
+    @unittest.skipIf(sys.platform == "win32", "Linux values")
+    def test_linux_defaults_unchanged(self):
+        home = os.path.expanduser("~")
+        self.assertEqual(core.CONFIG_PATH, home + "/.config/nosyblock/config.json")
+        self.assertEqual(core.STATS_PATH, home + "/.local/share/nosyblock/stats.json")
+        self.assertEqual(core.DEFAULTS["shortcut"], "<Super>b")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows values")
+    def test_windows_defaults(self):
+        self.assertEqual(core.CONFIG_PATH, os.path.join(os.environ["APPDATA"], "nosyblock", "config.json"))
+        self.assertEqual(core.DEFAULTS["shortcut"], "<Control><Alt>b")
+
+    def test_emoji_config_is_utf8(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "config.json")
+            core.save_config(core.DEFAULTS, p)
+            with open(p, "rb") as f:
+                self.assertIn("👿".encode("utf-8"), f.read())
+            self.assertEqual(core.load_config(p), core.DEFAULTS)
 
 
 class WifiTest(unittest.TestCase):

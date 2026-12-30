@@ -2,7 +2,7 @@
 # Build nosyblock_<version>_all.deb into dist/. Usage: packaging/build-deb.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VER=$(python3 -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('nosyblock/__main__.py').read()).group(1))")
+VER=$(python3 -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('nosyblock/__init__.py').read()).group(1))")
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 PKG="$STAGE/nosyblock"
 install -d "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/lib/python3/dist-packages/nosyblock" \

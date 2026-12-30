@@ -7,9 +7,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import core, gnome, overlay  # noqa: E402
-
-__version__ = "0.1.0"
+from . import __version__, core, gnome, overlay  # noqa: E402
 
 
 def _today():

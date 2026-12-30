@@ -8,6 +8,8 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
+from . import core  # noqa: E402
+
 CSS = b"""
 .nosy-msg { background: rgba(0,0,0,0.6); color: white; padding: 30px 50px; border-radius: 20px; }
 .nosy-author { font-size: 60%; opacity: 0.8; }
@@ -59,31 +61,6 @@ def blurred_snapshot(g, strength):
     return small.scale_simple(g.width, g.height, GdkPixbuf.InterpType.BILINEAR)
 
 
-_CODE = [
-    "def compute_trajectory(self, waypoints, dt=0.01):",
-    "    poses = np.asarray(waypoints, dtype=np.float64)",
-    "    for i, (p0, p1) in enumerate(zip(poses, poses[1:])):",
-    "        seg = self.interpolate(p0, p1, steps=int(1 / dt))",
-    "        self.publisher.publish(self.to_msg(seg))",
-    "    return poses",
-    "",
-    "class PlannerNode(Node):",
-    "    def __init__(self):",
-    "        super().__init__('planner')",
-    "        self.declare_parameter('scan_rate', 40.0)",
-    "        self.sub = self.create_subscription(PointCloud2, '/scan', self.on_scan, 10)",
-    "",
-    "    def on_scan(self, msg):",
-    "        cloud = pc2.read_points_numpy(msg, field_names=('x', 'y', 'z'))",
-    "        obstacles = self.detector.find(cloud, min_size=0.05)",
-    "        self.get_logger().info(f'{len(obstacles)} obstacles')",
-    "",
-    "if __name__ == '__main__':",
-    "    rclpy.init()",
-    "    rclpy.spin(PlannerNode())",
-]
-
-
 def draw_decoy(cr, w, h):
     """A fake dark code editor, so the screen looks busy instead of hidden."""
     cr.set_source_rgb(0.11, 0.12, 0.15)
@@ -92,18 +69,17 @@ def draw_decoy(cr, w, h):
     size = max(12, h // 50)
     cr.set_font_size(size)
     rng = random.Random(7)
-    colors = [(0.78, 0.47, 0.87), (0.38, 0.69, 0.94), (0.6, 0.76, 0.47), (0.85, 0.85, 0.85), (0.9, 0.75, 0.48)]
     lh = int(size * 1.5)
     y, n = lh * 2, 1
     while y < h - lh:
-        line = _CODE[(n - 1) % len(_CODE)]
+        line = core.DECOY_CODE[(n - 1) % len(core.DECOY_CODE)]
         cr.set_source_rgb(0.4, 0.42, 0.48)
         cr.move_to(size, y)
         cr.show_text("%4d" % n)
         x = size * 5
         for word in line.split(" "):
             if word:
-                cr.set_source_rgb(*rng.choice(colors))
+                cr.set_source_rgb(*rng.choice(core.DECOY_COLORS))
             cr.move_to(x, y)
             cr.show_text(word + " ")
             x += cr.text_extents(word + " ").x_advance

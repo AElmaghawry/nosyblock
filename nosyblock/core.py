@@ -5,10 +5,17 @@ import math
 import os
 import re
 import subprocess
+import sys
 
 APP_ID = "io.github.aelmaghawry.NosyBlock"
-CONFIG_PATH = os.path.join(os.path.expanduser("~/.config"), "nosyblock", "config.json")
-STATS_PATH = os.path.join(os.path.expanduser("~/.local/share"), "nosyblock", "stats.json")
+if sys.platform == "win32":
+    _CONFIG_DIR, _DATA_DIR = os.environ["APPDATA"], os.environ["LOCALAPPDATA"]
+    DEFAULT_SHORTCUT = "<Control><Alt>b"  # Windows reserves every Windows-key shortcut
+else:
+    _CONFIG_DIR, _DATA_DIR = os.path.expanduser("~/.config"), os.path.expanduser("~/.local/share")
+    DEFAULT_SHORTCUT = "<Super>b"
+CONFIG_PATH = os.path.join(_CONFIG_DIR, "nosyblock", "config.json")
+STATS_PATH = os.path.join(_DATA_DIR, "nosyblock", "stats.json")
 AUTOSTART_PATH = os.path.join(os.path.expanduser("~/.config"), "autostart", APP_ID + ".desktop")
 KEYBINDING_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/nosyblock/"
 QUOTES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "quotes.json")
@@ -19,7 +26,7 @@ DEFAULTS = {
     "emoji": "👿",
     "show_message": True,
     "font_size": 44,
-    "shortcut": "<Super>b",
+    "shortcut": DEFAULT_SHORTCUT,
     "screens": "secondary",   # "secondary" | "all" | [connector names]
     "networks": [],           # empty = every network
     "auto_unblur": True,
@@ -56,7 +63,7 @@ def _valid(key, value):
 def load_config(path=CONFIG_PATH):
     cfg = copy.deepcopy(DEFAULTS)
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             raw = json.load(f)
     except (OSError, ValueError):
         return cfg
@@ -70,7 +77,7 @@ def load_config(path=CONFIG_PATH):
 def save_json(data, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
     os.replace(tmp, path)  # atomic: a crash never leaves a half-written file
 
@@ -84,7 +91,7 @@ def config_exists(path=CONFIG_PATH):
 
 
 def load_quotes(path=QUOTES_PATH):
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -163,6 +170,33 @@ def find_clash(accel, taken):
     return None
 
 
+# ---- Decoy ----
+DECOY_CODE = [
+    "def compute_trajectory(self, waypoints, dt=0.01):",
+    "    poses = np.asarray(waypoints, dtype=np.float64)",
+    "    for i, (p0, p1) in enumerate(zip(poses, poses[1:])):",
+    "        seg = self.interpolate(p0, p1, steps=int(1 / dt))",
+    "        self.publisher.publish(self.to_msg(seg))",
+    "    return poses",
+    "",
+    "class PlannerNode(Node):",
+    "    def __init__(self):",
+    "        super().__init__('planner')",
+    "        self.declare_parameter('scan_rate', 40.0)",
+    "        self.sub = self.create_subscription(PointCloud2, '/scan', self.on_scan, 10)",
+    "",
+    "    def on_scan(self, msg):",
+    "        cloud = pc2.read_points_numpy(msg, field_names=('x', 'y', 'z'))",
+    "        obstacles = self.detector.find(cloud, min_size=0.05)",
+    "        self.get_logger().info(f'{len(obstacles)} obstacles')",
+    "",
+    "if __name__ == '__main__':",
+    "    rclpy.init()",
+    "    rclpy.spin(PlannerNode())",
+]
+DECOY_COLORS = [(0.78, 0.47, 0.87), (0.38, 0.69, 0.94), (0.6, 0.76, 0.47), (0.85, 0.85, 0.85), (0.9, 0.75, 0.48)]
+
+
 # ---- Stats ----
 def bump_stats(stats, today):
     same = stats.get("date") == today
@@ -176,7 +210,7 @@ def today_count(stats, today):
 
 def load_stats(path=STATS_PATH):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             s = json.load(f)
     except (OSError, ValueError):
         return {}
