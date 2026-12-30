@@ -2,13 +2,13 @@
 
 **Someone looking at your screen? Press one shortcut and it's blurred. Press it again and it's back.**
 
-NosyBlock is a small Ubuntu app for shared labs and open offices.
+NosyBlock is a small app for shared labs and open offices. It runs on **Ubuntu** and **Windows 11** (beta).
 
 ![What people see when NosyBlock is on](docs/decoy.png)
 
 ---
 
-## How to install (3 steps)
+## How to install on Ubuntu (3 steps)
 
 1. Go to the [**Releases page**](https://github.com/AElmaghawry/nosyblock/releases) and download the file that ends in **`.deb`**.
 2. Open a terminal in your Downloads folder and run:
@@ -25,13 +25,30 @@ That's it. Now press <kbd>Super</kbd> + <kbd>B</kbd> to blur. The <kbd>Super</kb
 
 ---
 
+## How to install on Windows 11 (beta)
+
+1. Go to the [**Releases page**](https://github.com/AElmaghawry/nosyblock/releases) and download the file that ends in **`.exe`**.
+2. Open it. Windows may say "Windows protected your PC", because the app is not signed. Click **More info** → **Run anyway**.
+3. Choose your settings and click **Save**.
+
+Now press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>B</kbd> to blur. Good to know:
+
+- The shortcut works only while NosyBlock is running, so keep **Start at login** on.
+- The NosyBlock icon may hide behind the **^** arrow next to the clock. Drag it out to keep it visible.
+- The **Wi-Fi** rule needs **Settings → Privacy & security → Location → Let desktop apps access your location**.
+  Windows asks for this before any app may read the Wi-Fi name. Without a ticked network, NosyBlock never reads it.
+- The blur may not cover the Start menu, administrator prompts, full-screen games, or an app that keeps
+  forcing itself on top.
+
+---
+
 ## How to use
 
 | I want to… | Do this |
 |---|---|
-| Blur / unblur my screen | Press <kbd>Super</kbd> + <kbd>B</kbd> (or your own shortcut) |
-| Use the mouse instead | Click the 🛡 shield icon in the top bar → **Blur now** |
-| Change settings | Apps menu → **NosyBlock**, or the 🛡 shield icon → **Settings…** |
+| Blur / unblur my screen | Press <kbd>Super</kbd> + <kbd>B</kbd> on Ubuntu, <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>B</kbd> on Windows (or your own shortcut) |
+| Use the mouse instead | Click the NosyBlock icon in the top bar (Ubuntu) or next to the clock (Windows) → **Blur now** |
+| Change settings | Apps menu or Start menu → **NosyBlock**, or the same icon → **Settings…** |
 
 ---
 
@@ -57,6 +74,10 @@ The top of the window also shows a fun counter: **"Blurred 7× today"**.
 
 ## How to uninstall
 
+**Windows:** Settings → Apps → Installed apps → NosyBlock → Uninstall. Your settings stay in `%APPDATA%\nosyblock`.
+
+**Ubuntu:**
+
 ```bash
 nosyblock --remove-integration   # removes the shortcut and start-at-login
 sudo apt remove nosyblock        # removes the app
@@ -79,6 +100,9 @@ No. It is a still picture taken when you press the shortcut, so nothing new can 
 **Which Ubuntu versions?**
 20.04, 22.04 and 24.04 with GNOME on Xorg.
 
+**Which Windows versions?**
+Windows 11.
+
 ---
 
 ## For developers
@@ -89,10 +113,20 @@ python3 -m nosyblock --settings  # run from source
 packaging/build-deb.sh           # build dist/nosyblock_<version>_all.deb
 ```
 
+On Windows (Python 3.10+ and Inno Setup 6):
+
+```powershell
+pip install -r packaging/windows/requirements.txt
+python -m unittest                      # run the tests
+python -m nosyblock.windows --settings  # run from source
+packaging/windows/build.ps1             # build dist/NosyBlock-Setup-<version>.exe
+```
+
 To make a new release: change `__version__` in `nosyblock/__init__.py`, add a line to `CHANGELOG.md`,
-and push a tag like `v0.2.0`. GitHub builds the `.deb` and publishes it automatically.
+and push a tag like `v0.2.0`. GitHub builds the `.deb` and the Windows installer and publishes them automatically.
 
 Where things are saved: settings in `~/.config/nosyblock/`, counter in `~/.local/share/nosyblock/`.
+On Windows: `%APPDATA%\nosyblock\` and `%LOCALAPPDATA%\nosyblock\`.
 
 ## License
 
