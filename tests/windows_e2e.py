@@ -80,6 +80,17 @@ def size():
     return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 
 
+def start_menu_closed():
+    """A fresh Windows opens Start by itself, and nothing can cover it. Close it like a user would."""
+    w, h = size()
+    if title_at(w // 2, h // 2) != "Start":
+        return True
+    for flags in (0, 2):
+        user32.keybd_event(0x1B, 0, flags, 0)  # Esc
+    QTest.qWait(1000)
+    return False
+
+
 def cover_on_top_everywhere():
     w, h = size()
     return all(title_at(x, y) == COVER for x in range(2, w, w // 24) for y in [*range(2, h, h // 16), h - 2])
@@ -175,6 +186,7 @@ os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
 with open(CONFIG, "w", encoding="utf-8") as f:
     json.dump({"screens": "all", "show_message": False, "tint": 0, "strength": 20}, f)
 start()
+check(until(start_menu_closed), "Start menu is closed")
 check(run(EXE, "--toggle") == 0, "--toggle reaches the running copy")
 check(until(cover_on_top_everywhere), "cover is on top everywhere")
 check(title_at(*middle) == COVER, "including the taskbar")
@@ -198,6 +210,7 @@ red.close()
 run(EXE, "--toggle")
 check(until(lambda: not visible(COVER)) and until(lambda: contrast() > 40), "second toggle shows the screen again")
 
+check(until(start_menu_closed), "Start menu is still closed")
 pattern.activateWindow()
 QTest.qWait(300)
 before = user32.GetForegroundWindow()

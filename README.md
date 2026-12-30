@@ -37,7 +37,7 @@ Now press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>B</kbd> to blur. Good to know:
 - The NosyBlock icon may hide behind the **^** arrow next to the clock. Drag it out to keep it visible.
 - The **Wi-Fi** rule needs **Settings → Privacy & security → Location → Let desktop apps access your location**.
   Windows asks for this before any app may read the Wi-Fi name. Without a ticked network, NosyBlock never reads it.
-- The blur may not cover the Start menu, administrator prompts, full-screen games, or an app that keeps
+- The blur cannot cover the Start menu, or the taskbar while Start is open. It may also miss administrator prompts, full-screen games, or an app that keeps
   forcing itself on top.
 
 ---
